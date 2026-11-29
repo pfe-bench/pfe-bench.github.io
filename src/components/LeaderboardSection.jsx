@@ -82,10 +82,7 @@ export default function LeaderboardSection({ data }) {
             </tbody>
           </table>
         </div>
-        <p className="source-note">
-          † Open-weight model. Values transcribed from the main results table in
-          the manuscript.
-        </p>
+        <p className="source-note">† Open-weight model.</p>
         <div className="analysis-layout">
           <div>
             <h3 className="section-title">Where experiments break down</h3>

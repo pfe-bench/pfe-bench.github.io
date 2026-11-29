@@ -24,7 +24,6 @@ function Inspector({ item, close }) {
     ref.current.close();
     close();
   }
-  const film = item === "film";
   return (
     <dialog
       ref={ref}
@@ -41,38 +40,18 @@ function Inspector({ item, close }) {
       <article>
         <div className="inspector-heading">
           <div>
-            <p className="eyebrow">{film ? "Project overview" : item.discipline}</p>
-            <h2 id="inspector-title">{film ? "Physics First Exam" : item.title}</h2>
+            <p className="eyebrow">{item.discipline}</p>
+            <h2 id="inspector-title">{item.title}</h2>
           </div>
           <button className="btn icon" onClick={dismiss} aria-label="Close dialog">
             <X size={19} />
           </button>
         </div>
-        {film ? (
-          <>
-            <video
-              controls
-              autoPlay
-              playsInline
-              src="videos/overview-demo.mp4"
-              poster="media/labs/electron-diffraction.webp"
-              aria-label="Physics First Exam overview film"
-            />
-            <p>
-              See the five disciplines and model results, then follow three time-compressed
-              reference experiments from the first view to the final measurement. The film has an
-              instrumental score.
-            </p>
-          </>
-        ) : (
-          <>
-            <img src={item.thumb} alt={item.title + " in its initial laboratory configuration"} />
-            <p>{item.goal}</p>
-            <a className="btn" href={codeUrl + "/tree/main/tasks/" + item.id}>
-              Experiment source ↗
-            </a>
-          </>
-        )}
+        <img src={item.thumb} alt={item.title + " in its initial laboratory configuration"} />
+        <p>{item.goal}</p>
+        <a className="btn" href={codeUrl + "/tree/main/tasks/" + item.id}>
+          Experiment source ↗
+        </a>
       </article>
     </dialog>
   );
@@ -106,7 +85,7 @@ export default function App() {
       </a>
       <Navbar theme={theme} onToggleTheme={() => setTheme(theme === "dark" ? "light" : "dark")} />
       <main id="main">
-        <HeroSection onOpenFilm={() => setItem("film")} />
+        <HeroSection />
         <StatsRibbon />
         <InteractiveShowcase data={data} onSelectLab={setItem} />
         <LeaderboardSection data={data} />

@@ -8,8 +8,6 @@
   --ink-3: #69727f;
   --line: rgba(15, 23, 42, 0.1);
   --line-2: rgba(15, 23, 42, 0.22);
-  --grid-sub: rgba(37, 99, 235, 0.045);
-  --grid-major: rgba(37, 99, 235, 0.095);
   --nav-bg: rgba(255, 255, 255, 0.8);
   --priv: #d6603a;
   --priv-ink: #b0461f;
@@ -38,8 +36,6 @@
   --ink-3: #7f8794;
   --line: rgba(255, 255, 255, 0.1);
   --line-2: rgba(255, 255, 255, 0.22);
-  --grid-sub: rgba(56, 189, 248, 0.04);
-  --grid-major: rgba(56, 189, 248, 0.085);
   --nav-bg: rgba(16, 20, 29, 0.8);
   --priv: #ff7b4f;
   --priv-ink: #ff9874;
@@ -78,16 +74,6 @@ body {
     sans-serif;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
-  background-image:
-    linear-gradient(to right, var(--grid-major) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--grid-major) 1px, transparent 1px),
-    linear-gradient(to right, var(--grid-sub) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--grid-sub) 1px, transparent 1px);
-  background-size:
-    200px 200px,
-    200px 200px,
-    40px 40px,
-    40px 40px;
   transition:
     background-color 0.25s ease,
     color 0.25s ease;

@@ -1,56 +1,92 @@
 import React, { useEffect, useRef, useState } from "react";
 import PhysicalLaw from "./PhysicalLaw";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Pause, Play, RotateCcw } from "lucide-react";
 
 const examples = [
-  ["Mechanics", "cart-collision-video-tracking", "pendulum-adjustable"],
+  ["Mechanics", "pendulum-adjustable", "string-stiffness"],
   ["Optics", "michelson-doublet", "newtonrings"],
-  ["Electromagnetism", "oscilloscope-xy", "hall"],
-  ["Thermodynamics", "gas-adiabatic-ruchardt", "heat-engine-pv"],
-  ["Modern Physics", "electron-diffraction", "oildrop"],
+  ["Electromagnetism", "oscilloscope-xy", "microwave-bragg"],
+  ["Thermodynamics", "heat-engine-pv", "thermocouple-step"],
+  ["Modern Physics", "electron-diffraction", "franckhertz"],
 ];
 const instrumentNames = [
-  ["Cart collision", "Adjustable pendulum"],
+  ["Adjustable pendulum", "Vibrating string"],
   ["Michelson interferometer", "Newton’s rings"],
-  ["Oscilloscope", "Hall apparatus"],
-  ["Rüchardt apparatus", "Stirling engine"],
-  ["Electron diffraction", "Millikan oil drop"],
+  ["Oscilloscope", "Microwave Bragg diffraction"],
+  ["Stirling engine", "Thermocouple step response"],
+  ["Electron diffraction", "Franck–Hertz tube"],
 ];
 
-function ReferenceClip({ lab }) {
+function StudioClip({ lab, name }) {
   const ref = useRef(null);
+  const manuallyPaused = useRef(false);
+  const [playing, setPlaying] = useState(false);
+  const [ended, setEnded] = useState(false);
   useEffect(() => {
     const video = ref.current;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let visible = false;
+    function update() {
+      if (!visible || document.hidden || motion.matches) video.pause();
+      else if (!manuallyPaused.current && !video.ended) video.play().catch(() => {});
+    }
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (!entry.isIntersecting) video.pause();
-        else if (!motion.matches) video.play().catch(() => {});
+        visible = entry.intersectionRatio >= 0.4;
+        update();
       },
-      { threshold: 0.4 },
+      { threshold: [0, 0.4] },
     );
     observer.observe(video);
-    const onPreferenceChange = () => {
-      if (motion.matches) video.pause();
-    };
-    motion.addEventListener("change", onPreferenceChange);
+    motion.addEventListener("change", update);
+    document.addEventListener("visibilitychange", update);
     return () => {
       observer.disconnect();
-      motion.removeEventListener("change", onPreferenceChange);
+      motion.removeEventListener("change", update);
+      document.removeEventListener("visibilitychange", update);
+      video.pause();
     };
   }, []);
+  function toggle() {
+    const video = ref.current;
+    if (!video.paused) {
+      manuallyPaused.current = true;
+      video.pause();
+    } else {
+      manuallyPaused.current = false;
+      if (video.ended) video.currentTime = 0;
+      video.play().catch(() => {});
+    }
+  }
+  const action = ended ? "Replay" : playing ? "Pause" : "Play";
+  const Icon = ended ? RotateCcw : playing ? Pause : Play;
   return (
-    <video
-      ref={ref}
-      controls
-      playsInline
-      muted
-      loop
-      preload="metadata"
-      poster={lab.thumb}
-      src={"media/clips/" + lab.id + ".mp4"}
-      aria-label={lab.title + " reference demonstration"}
-    />
+    <div className="studio-stage">
+      <video
+        ref={ref}
+        playsInline
+        muted
+        preload="metadata"
+        poster={`media/studio/${lab.id}.webp`}
+        src={`media/studio/${lab.id}.mp4`}
+        aria-label={name + " studio demonstration"}
+        onPlay={() => {
+          setPlaying(true);
+          setEnded(false);
+        }}
+        onPause={() => setPlaying(false)}
+        onEnded={() => setEnded(true)}
+      />
+      <button
+        className="studio-transport"
+        type="button"
+        onClick={toggle}
+        aria-label={action + " " + name + " demonstration"}
+      >
+        <Icon size={14} aria-hidden="true" />
+        {action}
+      </button>
+    </div>
   );
 }
 
@@ -66,8 +102,8 @@ export default function InteractiveShowcase({ data, onSelectLab }) {
       <div className="container">
         <h2 className="section-title">Inside the laboratories</h2>
         <p className="section-sub">
-          Explore the 3D laboratories alongside live physical-law controls. Watch a reference
-          demonstration and move the slider to see how the instrument responds in the diagram.
+          Watch the apparatus in motion, then move the slider to explore the physics behind the
+          shot.
         </p>
         <div className="tabs" aria-label="Showcase discipline">
           {examples.map(([name], i) => (
@@ -86,7 +122,7 @@ export default function InteractiveShowcase({ data, onSelectLab }) {
         </div>
         <div className="showcase-panel">
           <div className="showcase-media">
-            <ReferenceClip key={lab.id} lab={lab} />
+            <StudioClip key={lab.id} lab={lab} name={instrumentNames[section][choice - 1]} />
           </div>
           <PhysicalLaw
             id={lab.id}

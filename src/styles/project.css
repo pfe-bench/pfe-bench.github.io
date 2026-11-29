@@ -129,36 +129,13 @@ button {
   border-radius: 13px;
   overflow: hidden;
 }
-.plate-play {
-  position: relative;
-  width: 100%;
-  display: block;
-  padding: 0;
-  border: 0;
-  color: white;
-  background: #1a2027;
-}
-.plate-play img {
+.hero-plate video {
   display: block;
   width: 100%;
   aspect-ratio: 16/9;
-  object-fit: cover;
+  background: #080b09;
 }
-.plate-play > span {
-  position: absolute;
-  bottom: 16px;
-  left: 16px;
-  display: inline-flex;
-  gap: 8px;
-  align-items: center;
-  padding: 8px 13px;
-  background: #121921eb;
-  border: 1px solid #ffffff70;
-  border-radius: 30px;
-  font-size: 13px;
-  font-weight: 600;
-}
-.plate-play:focus-visible {
+.hero-plate video:focus-visible {
   outline-offset: -5px;
 }
 .hero-plate figcaption {
@@ -244,6 +221,33 @@ button {
   display: grid;
   align-items: center;
   background: #141b21;
+}
+.studio-stage {
+  position: relative;
+  width: 100%;
+  background: #05070b;
+}
+.studio-transport {
+  position: absolute;
+  bottom: 12px;
+  left: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 5px 12px;
+  border: 1px solid #ffffff40;
+  border-radius: 20px;
+  background: #0b101acc;
+  color: white;
+  font: inherit;
+  font-size: 12px;
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+}
+.studio-transport:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
 }
 .showcase-panel video {
   display: block;
@@ -645,7 +649,6 @@ button {
 .inspector .eyebrow {
   margin-bottom: 7px;
 }
-.inspector video,
 .inspector img {
   display: block;
   width: 100%;
@@ -684,8 +687,7 @@ button {
   border: 1px solid #31404e;
   border-radius: var(--r);
   color: #f2f6f8;
-  background:
-    radial-gradient(ellipse at 2% 0%, #203642, transparent 50%), #111923;
+  background: radial-gradient(ellipse at 2% 0%, #203642, transparent 50%), #111923;
   box-shadow: var(--card-shadow);
 }
 .performance-heading,

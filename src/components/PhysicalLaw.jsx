@@ -1,16 +1,16 @@
 import React, { useId } from "react";
 
 const laws = {
-  "cart-collision-video-tracking": [
-    "Elastic collision",
-    "Mass ratio m₂/m₁",
-    "",
-    0.4,
-    3,
+  "string-stiffness": [
+    "Standing waves",
+    "Linear density",
+    "g/m",
+    0.5,
+    3.0,
     0.05,
     1.5,
     "#f5b841",
-    "v₁′ = (1 − r)v₀/(1 + r)",
+    "ω² = (Tk² + EI k⁴)/μ",
   ],
   "pendulum-adjustable": [
     "Small-angle pendulum",
@@ -56,17 +56,27 @@ const laws = {
     "#34d399",
     "x = sin(3ωt + φ),  y = sin(2ωt)",
   ],
-  hall: ["Hall effect", "Magnetic field", "T", -0.6, 0.6, 0.02, 0.24, "#34d399", "Vₕ = IB/(nqt)"],
-  "gas-adiabatic-ruchardt": [
-    "Adiabatic compression",
-    "Heat-capacity ratio γ",
-    "",
-    1.1,
-    1.67,
-    0.01,
-    1.4,
+  "microwave-bragg": [
+    "Bragg diffraction",
+    "Plane spacing",
+    "mm",
+    18,
+    42,
+    0.5,
+    30,
+    "#34d399",
+    "2d sin θ = λ",
+  ],
+  "thermocouple-step": [
+    "Thermocouple response",
+    "Time constant",
+    "s",
+    0.4,
+    4.0,
+    0.05,
+    1.8,
     "#fb8b9d",
-    "P/P₁ = (V₁/V)ᵞ",
+    "ΔV(t)/ΔV∞ = 1 − exp(−t/τ)",
   ],
   "heat-engine-pv": [
     "Stirling cycle",
@@ -90,16 +100,16 @@ const laws = {
     "#b79aff",
     "λ = h/√(2mₑeU)",
   ],
-  oildrop: [
-    "Millikan force balance",
-    "Electric field",
-    "kV/m",
-    0,
-    100,
-    1,
-    48,
+  franckhertz: [
+    "Franck–Hertz excitation",
+    "Spacing of current minima",
+    "V",
+    4,
+    13,
+    0.1,
+    11,
     "#b79aff",
-    "Fₑ = qE",
+    "ΔE = e ΔU",
   ],
 };
 function curve(count, makePoint) {
@@ -138,20 +148,25 @@ function scene(id, v, color) {
       </g>
     );
   };
-  if (id === "cart-collision-video-tracking") {
-    const vel = (1 - v) / (1 + v),
-      v2 = 2 / (1 + v);
+  if (id === "string-stiffness") {
+    const waveNumber = 3 * Math.PI;
+    const frequency =
+      Math.sqrt((4 * waveNumber ** 2 + 0.0002 * waveNumber ** 4) / (v / 1000)) / (2 * Math.PI);
     return [
       <g>
-        {line(10, 98, 187, 98, "#7594a4")}
-        <rect x="24" y="68" width="36" height="28" rx="4" fill="#286984" />
-        <rect x="109" y="63" width={22 + v * 11} height="33" rx="4" fill={color} />
-        {arrow(42, 55, vel * 47, 0, "#61c8f4")}
-        {arrow(129, 40, v2 * 37, 0)}
+        {line(12, 65, 181, 65, "#738591")}
+        {plot(
+          curve(121, (t) => [
+            12 + 169 * t,
+            65 + 30 * Math.cos(2 * Math.PI * frequency * 0.018) * Math.sin(3 * Math.PI * t),
+          ]),
+        )}
+        {circle(12, 65, 3, color, color)}
+        {circle(181, 65, 3, color, color)}
       </g>,
-      "Cart velocities",
-      vel.toFixed(2) + " / " + v2.toFixed(2) + " m/s",
-      "Elastic limit · first cart starts at 1 m/s.",
+      "Third-mode frequency",
+      frequency.toFixed(1) + " Hz",
+      "At 18 ms · length 1 m · tension 4 N · EI = 0.0002 N·m².",
     ];
   }
   if (id === "pendulum-adjustable") {
@@ -228,28 +243,43 @@ function scene(id, v, color) {
       "X and Y frequencies have a 3:2 ratio.",
     ];
   }
-  if (id === "hall") {
+  if (id === "microwave-bragg") {
+    const theta = Math.asin(30 / (2 * v));
+    const span = 70 * Math.cos(theta),
+      rise = 70 * Math.sin(theta);
     return [
       <g>
-        <rect x="28" y="50" width="137" height="29" rx="6" fill="#25564d" />
-        {arrow(37, 65, 75, 0)}
-        {arrow(97, 65, 0, -v * 67, "#f6c56c")}
+        {[0, 1, 2].map((i) => (
+          <line
+            key={i}
+            x1="22"
+            x2="172"
+            y1={76 + (i * v) / 2}
+            y2={76 + (i * v) / 2}
+            stroke="#71838e"
+          />
+        ))}
+        {arrow(97 - span, 76 - rise, span, rise)}
+        {arrow(97, 76, span, -rise)}
       </g>,
-      "Hall voltage",
-      (v * 0.62415).toFixed(3) + " mV",
-      "I = 10 mA · n = 10²³ m⁻³ · q = +e · t = 1 mm.",
+      "First-order Bragg angle",
+      ((theta * 180) / Math.PI).toFixed(1) + "°",
+      "Microwaves of wavelength 30 mm · angle measured from the lattice plane.",
     ];
   }
-  if (id === "gas-adiabatic-ruchardt") {
+  if (id === "thermocouple-step") {
     return [
       <g>
-        {line(22, 15, 22, 111, "#768993")}
-        {line(22, 111, 179, 111, "#768993")}
-        {plot(curve(75, (t) => [28 + 142 * t, 108 - 92 * Math.pow(0.55 / (0.55 + 0.95 * t), v)]))}
+        {line(20, 14, 20, 111, "#768993")}
+        {line(20, 111, 182, 111, "#768993")}
+        {plot(curve(101, (t) => [20 + 160 * t, 111 - 88 * (1 - Math.exp((-10 * t) / v))]))}
+        {[0.5, 0.9].map((p) => (
+          <circle key={p} cx={20 - 16 * v * Math.log(1 - p)} cy={111 - 88 * p} r="4" fill={color} />
+        ))}
       </g>,
-      "Pressure at 75% volume",
-      Math.pow(1 / 0.75, v).toFixed(3) + " × P₁",
-      "Illustrative adiabatic pressure–volume curve.",
+      "50% / 90% response time",
+      (v * Math.log(2)).toFixed(2) + " / " + (v * Math.log(10)).toFixed(2) + " s",
+      "First-order response to a step in bath temperature.",
     ];
   }
   if (id === "heat-engine-pv") {
@@ -288,15 +318,18 @@ function scene(id, v, color) {
   }
   return [
     <g>
-      {line(32, 18, 163, 18, "#9cb1b8", 5)}
-      {line(32, 111, 163, 111, "#9cb1b8", 5)}
-      {circle(90, 72, 7, color, color)}
-      {arrow(90, 62, 0, -v * 0.4)}
-      {arrow(103, 75, 0, 26, "#f3b76a")}
+      {line(17, 20, 17, 108, "#768993")}
+      {line(17, 108, 183, 108, "#768993")}
+      {plot(
+        curve(180, (t) => [
+          18 + 163 * t,
+          104 - (22 + 46 * t) * (1 + 0.6 * Math.cos((2 * Math.PI * 40 * t) / v)),
+        ]),
+      )}
     </g>,
-    "Electric force",
-    (3.204e-19 * v * 1e3 * 1e15).toFixed(2) + " fN",
-    "Illustrative droplet with charge +2e. Gold shows its weight.",
+    "First excitation energy",
+    v.toFixed(1) + " eV",
+    "Illustrative current trace over 0–40 V. Adjacent dips are separated by ΔU.",
   ];
 }
 
