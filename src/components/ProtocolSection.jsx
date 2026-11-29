@@ -7,8 +7,7 @@ export default function ProtocolSection() {
       <div className="container">
         <h2 className="section-title">Evaluation protocol</h2>
         <p className="section-sub">
-          Each agent gets a measurement goal, one attempt, and up to 500 tool calls. The apparatus
-          returns a fresh view after each action.
+          Each agent gets a measurement goal, one attempt, and up to 500 tool calls.
         </p>
         <ol className="protocol-steps">
           <li>
