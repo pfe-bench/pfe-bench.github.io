@@ -7,6 +7,6 @@ dist/
 .DS_Store
 *.log
 
-# Regenerable overview intermediates
-overview/assets/
-overview/overview.html
+# Local film build
+film-work/
+__pycache__/

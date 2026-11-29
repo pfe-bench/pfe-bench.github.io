@@ -1,348 +1,73 @@
-import React, { useMemo, useState } from "react";
-import { Play, Search, Sparkles } from "lucide-react";
+import React, { useState } from "react";
+import { Search, ArrowUpRight } from "lucide-react";
 
-const DISC_LIST = ["All", "Mechanics", "Optics", "Electromagnetism", "Thermodynamics", "Modern Physics"];
-const CAP_LABELS = {
-  all: "All Capabilities",
-  metrology: "Precision Metrology",
-  alignment: "Optical Alignment",
-  nullfield: "Null & Field Control",
-  transient: "Transient Tracking",
-  inference: "Law Inversion",
-};
-
+const pageSize = 12;
 export default function LabsCatalogSection({ data, onSelectLab }) {
-  const [disc, setDisc] = useState("All");
-  const [cap, setCap] = useState("all");
-  const [onlyCore, setOnlyCore] = useState(false);
-  const [onlyVideo, setOnlyVideo] = useState(false);
-  const [q, setQ] = useState("");
-  const [showAll, setShowAll] = useState(false);
-
-  const filtered = useMemo(() => {
-    const ql = q.trim().toLowerCase();
-    return data.labs.filter((l) => {
-      if (disc !== "All" && l.discipline !== disc) return false;
-      if (cap !== "all" && l.capability !== cap) return false;
-      if (onlyCore && !l.inCore33) return false;
-      if (onlyVideo && !l.video) return false;
-      if (
-        ql &&
-        !l.title.toLowerCase().includes(ql) &&
-        !l.goal.toLowerCase().includes(ql) &&
-        !l.id.toLowerCase().includes(ql)
-      ) {
-        return false;
-      }
-      return true;
-    });
-  }, [data.labs, disc, cap, onlyCore, onlyVideo, q]);
-
-  const displayed = showAll ? filtered : filtered.slice(0, 15);
-
+  const [query, setQuery] = useState("");
+  const [discipline, setDiscipline] = useState("");
+  const [limit, setLimit] = useState(pageSize);
+  const text = query.trim().toLowerCase();
+  const results = data.labs.filter(
+    (lab) =>
+      (!discipline || lab.discipline === discipline) &&
+      [lab.title, lab.goal, lab.id, lab.discipline].some((value) =>
+        value.toLowerCase().includes(text),
+      ),
+  );
   return (
-    <section id="labs" className="section">
+    <section className="section" id="labs">
       <div className="container">
-        <div
-          className="grid-labs-hdr"
-          style={{
-            marginBottom: 28,
-          }}
-        >
-          <div>
-            <div className="eyebrow">TASK CATALOG</div>
-            <h2 className="section-title">
-              Browse All {data.summary.taskCount} Verifiable Physics Labs
-            </h2>
-            <p className="section-sub">
-              79 interactive 3D WebGL labs with randomized parameters. Click any card for details.
-            </p>
-          </div>
-
-          {/* Discipline breakdown filter summary */}
-          <div className="card" style={{ padding: "14px 18px" }}>
-            <div className="mono" style={{ fontSize: 11, color: "var(--ink-3)", marginBottom: 8 }}>
-              DISCIPLINES
-            </div>
-            {Object.entries(data.disciplineCounts).map(([dName, count]) => {
-              const active = disc === dName;
-              return (
-                <button
-                  key={dName}
-                  type="button"
-                  onClick={() => setDisc(active ? "All" : dName)}
-                  style={{
-                    width: "100%",
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    padding: "7px 8px",
-                    border: "none",
-                    borderBottom: "1px solid var(--line)",
-                    background: active ? "var(--surface-2)" : "transparent",
-                    color: active ? "var(--blue)" : "var(--ink)",
-                    fontWeight: active ? 700 : 500,
-                    fontSize: 14,
-                    cursor: "pointer",
-                  }}
-                >
-                  <span>{dName}</span>
-                  <span className="mono num" style={{ color: "var(--ink-2)" }}>
-                    {count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Filter Controls */}
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 12,
-            marginBottom: 20,
-          }}
-        >
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-            {DISC_LIST.map((d) => (
-              <button
-                key={d}
-                type="button"
-                onClick={() => setDisc(d)}
-                className="btn"
-                style={{
-                  padding: "6px 14px",
-                  fontSize: 13,
-                  background: disc === d ? "var(--ink)" : "var(--surface)",
-                  color: disc === d ? "var(--bg)" : "var(--ink)",
-                  borderColor: disc === d ? "var(--ink)" : "var(--line-2)",
-                }}
-              >
-                {d}
-              </button>
+        <h2 className="section-title">Experiment catalog</h2>
+        <div className="catalog-controls">
+          <label className="search-field">
+            <Search size={17} />
+            <input
+              type="search"
+              aria-label="Search experiments"
+              placeholder="Search experiments or measurement goals"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setLimit(pageSize);
+              }}
+            />
+          </label>
+          <select
+            aria-label="Filter catalog by discipline"
+            value={discipline}
+            onChange={(e) => {
+              setDiscipline(e.target.value);
+              setLimit(pageSize);
+            }}
+          >
+            <option value="">All disciplines</option>
+            {Object.keys(data.disciplines).map((d) => (
+              <option key={d}>{d}</option>
             ))}
-          </div>
-
-          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
-            <select
-              value={cap}
-              onChange={(e) => setCap(e.target.value)}
-              style={{
-                padding: "7px 12px",
-                borderRadius: 999,
-                border: "1px solid var(--line-2)",
-                background: "var(--surface)",
-                color: "var(--ink)",
-                fontSize: 13,
-                fontWeight: 600,
-              }}
-            >
-              {Object.entries(CAP_LABELS).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </select>
-
-            <button
-              type="button"
-              onClick={() => setOnlyCore((v) => !v)}
-              className="btn"
-              style={{
-                padding: "6px 13px",
-                fontSize: 12.5,
-                background: onlyCore ? "var(--std-soft)" : "var(--surface)",
-                borderColor: onlyCore ? "var(--std)" : "var(--line-2)",
-                color: onlyCore ? "var(--std-ink)" : "var(--ink)",
-              }}
-            >
-              Core 33
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setOnlyVideo((v) => !v)}
-              className="btn"
-              style={{
-                padding: "6px 13px",
-                fontSize: 12.5,
-                background: onlyVideo ? "var(--priv-soft)" : "var(--surface)",
-                borderColor: onlyVideo ? "var(--priv)" : "var(--line-2)",
-                color: onlyVideo ? "var(--priv-ink)" : "var(--ink)",
-              }}
-            >
-              <Play size={12} />
-              <span>With Video</span>
-            </button>
-
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 6,
-                background: "var(--surface)",
-                border: "1px solid var(--line-2)",
-                borderRadius: 999,
-                padding: "6px 12px",
-              }}
-            >
-              <Search size={13} color="var(--ink-3)" />
-              <input
-                type="text"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="Filter labs..."
-                style={{
-                  border: "none",
-                  outline: "none",
-                  background: "transparent",
-                  color: "var(--ink)",
-                  width: 130,
-                  fontSize: 13,
-                }}
-              />
-            </div>
-          </div>
+          </select>
+          <output aria-live="polite">
+            {results.length} of {data.labs.length} experiments
+          </output>
         </div>
-
-        {/* Cards Grid (EFE Suites style) */}
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))",
-            gap: 16,
-          }}
-        >
-          {displayed.map((lab) => (
-            <button
-              key={lab.id}
-              type="button"
-              onClick={() => onSelectLab(lab)}
-              className="card lab-card"
-              style={{
-                overflow: "hidden",
-                textAlign: "left",
-                cursor: "pointer",
-                padding: 0,
-                display: "flex",
-                flexDirection: "column",
-                transition: "transform 0.16s ease, border-color 0.16s ease",
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.transform = "translateY(-3px)";
-                e.currentTarget.style.borderColor = "var(--ink-2)";
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.transform = "translateY(0)";
-                e.currentTarget.style.borderColor = "var(--line)";
-              }}
-            >
-              <div
-                style={{
-                  position: "relative",
-                  aspectRatio: "16 / 9",
-                  width: "100%",
-                  background: "#0b0e14",
-                  overflow: "hidden",
-                }}
-              >
-                <img
-                  src={lab.thumb}
-                  alt={lab.title}
-                  loading="lazy"
-                  className="lab-card-thumb"
-                  style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
-                />
-                {lab.inCore33 && (
-                  <span
-                    className="mono"
-                    style={{
-                      position: "absolute",
-                      top: 8,
-                      left: 8,
-                      fontSize: 10,
-                      fontWeight: 700,
-                      padding: "2px 8px",
-                      borderRadius: 999,
-                      background: "rgba(15, 23, 42, 0.85)",
-                      color: "#fcd34d",
-                      border: "1px solid rgba(252,211,77,0.45)",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 4,
-                    }}
-                  >
-                    <Sparkles size={10} /> CORE 33
-                  </span>
-                )}
-                {lab.video && (
-                  <span
-                    className="mono"
-                    style={{
-                      position: "absolute",
-                      top: 8,
-                      right: 8,
-                      fontSize: 10,
-                      fontWeight: 700,
-                      padding: "2px 8px",
-                      borderRadius: 999,
-                      background: "rgba(36, 145, 168, 0.90)",
-                      color: "#ffffff",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 4,
-                    }}
-                  >
-                    <Play size={10} /> VIDEO
-                  </span>
-                )}
-              </div>
-
-              <div style={{ padding: "12px 14px", flex: 1, display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 8 }}>
-                <div>
-                  <div style={{ fontSize: 14.5, fontWeight: 700, color: "var(--ink)", lineHeight: 1.3 }}>
-                    {lab.title}
-                  </div>
-                  <div style={{ fontSize: 12, color: "var(--ink-2)", marginTop: 4, lineHeight: 1.4, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
-                    {lab.goal}
-                  </div>
-                </div>
-
-                <div
-                  className="mono"
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    fontSize: 10.5,
-                    color: "var(--ink-3)",
-                    paddingTop: 6,
-                    borderTop: "1px solid var(--line)",
-                  }}
-                >
-                  <span>{lab.discipline}</span>
-                  <span>{lab.configs} cfg</span>
-                </div>
-              </div>
+        <div className="catalog-grid">
+          {results.slice(0, limit).map((lab) => (
+            <button key={lab.id} className="lab-card" onClick={() => onSelectLab(lab)}>
+              <img src={lab.thumb} alt="" loading="lazy" width="800" height="450" />
+              <span className="lab-info">
+                <small>{lab.discipline}</small>
+                <strong>{lab.title}</strong>
+                <ArrowUpRight size={16} />
+              </span>
             </button>
           ))}
         </div>
-
-        {filtered.length > 15 && (
-          <div style={{ marginTop: 22, textAlign: "center" }}>
-            <button
-              type="button"
-              onClick={() => setShowAll((v) => !v)}
-              className="btn"
-            >
-              {showAll
-                ? "Collapse catalog (show 15)"
-                : `Show all ${filtered.length} matching labs`}
-            </button>
-          </div>
+        {results.length === 0 && (
+          <p className="empty-state">No matching experiments. Try another term or discipline.</p>
+        )}
+        {limit < results.length && (
+          <button className="btn show-more" onClick={() => setLimit(limit + pageSize)}>
+            Show more experiments
+          </button>
         )}
       </div>
     </section>

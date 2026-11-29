@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { Plus, Minus, RotateCcw, Sparkles } from "lucide-react";
+import { Plus, Minus, RotateCcw } from "lucide-react";
 
 const DISC_COLORS = {
   Mechanics: "#f5b841",
@@ -10,61 +10,62 @@ const DISC_COLORS = {
   "Modern Physics": "#a78bfa",
 };
 
-const CAP_COLORS = {
-  metrology: "#f5b841",
-  alignment: "#38bdf8",
-  nullfield: "#34d399",
-  transient: "#fb7185",
-  inference: "#a78bfa",
-};
-
-const CAP_NAMES = {
-  metrology: "Precision Metrology",
-  alignment: "Optical Alignment",
-  nullfield: "Null & Field Control",
-  transient: "Transient Tracking",
-  inference: "Law Inversion",
-};
-
 export default function TaskGlobe3D({ data, onSelectLab }) {
   const mountRef = useRef(null);
   const rotRef = useRef({ rx: 0.22, ry: 0.4, drag: false, lx: 0, ly: 0, zoom: 10.2, auto: true });
   const hoverCbRef = useRef(null);
   const clickCbRef = useRef(null);
 
-  const [scope, setScope] = useState("all"); // 'all' | 'core'
-  const [colorBy, setColorBy] = useState("discipline"); // 'discipline' | 'capability'
   const [activeGroup, setActiveGroup] = useState(null);
   const [hoveredLab, setHoveredLab] = useState(null);
+  const [webgl, setWebgl] = useState(true);
+  const [nearby, setNearby] = useState(false);
+  const sectionRef = useRef(null);
+  const selectedRef = useRef(null);
+  const dotsRef = useRef([]);
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setNearby(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "360px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    selectedRef.current = activeGroup;
+    setHoveredLab(null);
+    for (const dot of dotsRef.current) {
+      dot.material.opacity =
+        !activeGroup || dot.userData.lab.discipline === activeGroup ? 0.96 : 0.12;
+    }
+  }, [activeGroup]);
 
   hoverCbRef.current = setHoveredLab;
   clickCbRef.current = onSelectLab;
 
-  const visibleLabs = useMemo(
-    () => (scope === "core" ? data.labs.filter((l) => l.inCore33) : data.labs),
-    [data.labs, scope]
+  const visibleLabs = data.labs;
+  const legendItems = useMemo(
+    () =>
+      Object.entries(data.disciplines).map(([label, count]) => ({
+        key: label,
+        label,
+        count,
+        color: DISC_COLORS[label],
+      })),
+    [data.disciplines],
   );
-
-  const legendItems = useMemo(() => {
-    if (colorBy === "discipline") {
-      return Object.keys(DISC_COLORS).map((k) => ({
-        key: k,
-        label: k,
-        color: DISC_COLORS[k],
-        count: visibleLabs.filter((l) => l.discipline === k).length,
-      }));
-    }
-    return Object.keys(CAP_COLORS).map((k) => ({
-      key: k,
-      label: CAP_NAMES[k],
-      color: CAP_COLORS[k],
-      count: visibleLabs.filter((l) => l.capability === k).length,
-    }));
-  }, [colorBy, visibleLabs]);
 
   useEffect(() => {
     const el = mountRef.current;
-    if (!el) return;
+    if (!el || !nearby) return;
 
     const w = el.clientWidth || 720;
     const h = el.clientHeight || 520;
@@ -73,7 +74,13 @@ export default function TaskGlobe3D({ data, onSelectLab }) {
     const camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 100);
     camera.position.z = rotRef.current.zoom;
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    } catch {
+      setWebgl(false);
+      return;
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(w, h, false);
     renderer.domElement.style.width = "100%";
@@ -85,7 +92,7 @@ export default function TaskGlobe3D({ data, onSelectLab }) {
     const root = new THREE.Group();
     scene.add(root);
 
-    // Subtle lat/lon orbital rings matching studio_sphere.html & EFE globe
+    // Orbital rings mark the bounds of the task globe.
     const wireMat = new THREE.LineBasicMaterial({
       color: 0x38bdf8,
       transparent: true,
@@ -97,30 +104,31 @@ export default function TaskGlobe3D({ data, onSelectLab }) {
       const tilt = (r / 5) * Math.PI;
       for (let i = 0; i <= 96; i++) {
         const a = (i / 96) * Math.PI * 2;
-        pts.push(new THREE.Vector3(Math.cos(a) * R, Math.sin(a) * Math.cos(tilt) * R, Math.sin(a) * Math.sin(tilt) * R));
+        pts.push(
+          new THREE.Vector3(
+            Math.cos(a) * R,
+            Math.sin(a) * Math.cos(tilt) * R,
+            Math.sin(a) * Math.sin(tilt) * R,
+          ),
+        );
       }
       root.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), wireMat));
     }
 
     // Group labs by cluster axis on sphere so related labs form visible neighborhoods
-    const groups = colorBy === "discipline" ? Object.keys(DISC_COLORS) : Object.keys(CAP_COLORS);
+    const groups = Object.keys(DISC_COLORS);
     const meshes = [];
     const sphereGeo = new THREE.SphereGeometry(0.088, 16, 16);
     const hitGeo = new THREE.SphereGeometry(0.18, 10, 10);
-    const haloMat = new THREE.SpriteMaterial({
-      color: 0xffffff,
-      transparent: true,
-      opacity: 0.45,
-      blending: THREE.AdditiveBlending,
-    });
+    const hitMaterial = new THREE.MeshBasicMaterial({ visible: false });
 
     const N = visibleLabs.length;
     const goldenAngle = Math.PI * (3 - Math.sqrt(5));
 
     // Order labs by cluster so Fibonacci ordering produces smooth regional bands
     const ordered = [...visibleLabs].sort((a, b) => {
-      const ka = colorBy === "discipline" ? a.discipline : a.capability;
-      const kb = colorBy === "discipline" ? b.discipline : b.capability;
+      const ka = a.discipline;
+      const kb = b.discipline;
       return groups.indexOf(ka) - groups.indexOf(kb) || a.id.localeCompare(b.id);
     });
 
@@ -130,9 +138,9 @@ export default function TaskGlobe3D({ data, onSelectLab }) {
       const rad = Math.sqrt(Math.max(0, 1 - y * y));
       const theta = i * goldenAngle;
 
-      const gk = colorBy === "discipline" ? lab.discipline : lab.capability;
-      const colHex = colorBy === "discipline" ? DISC_COLORS[gk] : CAP_COLORS[gk];
-      const dimmed = activeGroup && activeGroup !== gk;
+      const gk = lab.discipline;
+      const colHex = DISC_COLORS[gk];
+      const dimmed = selectedRef.current && selectedRef.current !== gk;
 
       const mat = new THREE.MeshBasicMaterial({
         color: colHex,
@@ -141,17 +149,18 @@ export default function TaskGlobe3D({ data, onSelectLab }) {
       });
       const dot = new THREE.Mesh(sphereGeo, mat);
       dot.position.set(Math.cos(theta) * rad * R, y * R, Math.sin(theta) * rad * R);
-      dot.scale.setScalar(lab.video ? 1.45 : 1.0);
       dot.userData = { lab };
       root.add(dot);
       meshes.push(dot);
 
       // Larger invisible hit helper
-      const hit = new THREE.Mesh(hitGeo, new THREE.MeshBasicMaterial({ visible: false }));
+      const hit = new THREE.Mesh(hitGeo, hitMaterial);
       hit.position.copy(dot.position);
       hit.userData = { lab };
       root.add(hit);
     });
+
+    dotsRef.current = meshes;
 
     // Ambient star dust on shell
     const dustCount = 260;
@@ -171,8 +180,8 @@ export default function TaskGlobe3D({ data, onSelectLab }) {
     root.add(
       new THREE.Points(
         dGeo,
-        new THREE.PointsMaterial({ color: 0x94a3b8, size: 0.04, transparent: true, opacity: 0.5 })
-      )
+        new THREE.PointsMaterial({ color: 0x94a3b8, size: 0.04, transparent: true, opacity: 0.5 }),
+      ),
     );
 
     const raycaster = new THREE.Raycaster();
@@ -185,7 +194,11 @@ export default function TaskGlobe3D({ data, onSelectLab }) {
       pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
       const hits = raycaster.intersectObjects(root.children, false);
-      const hit = hits.find((h) => h.object.userData?.lab);
+      const hit = hits.find(
+        (h) =>
+          h.object.userData?.lab &&
+          (!selectedRef.current || h.object.userData.lab.discipline === selectedRef.current),
+      );
       return hit ? hit.object.userData.lab : null;
     };
 
@@ -230,10 +243,11 @@ export default function TaskGlobe3D({ data, onSelectLab }) {
     dom.addEventListener("pointerup", onUp);
     dom.addEventListener("pointerleave", onLeave);
 
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let rafId = 0;
     const animate = () => {
       rafId = requestAnimationFrame(animate);
-      if (rotRef.current.auto && !rotRef.current.drag) {
+      if (rotRef.current.auto && !rotRef.current.drag && !reduceMotion.matches) {
         rotRef.current.ry += 0.0022;
       }
       root.rotation.y = rotRef.current.ry;
@@ -241,7 +255,11 @@ export default function TaskGlobe3D({ data, onSelectLab }) {
       camera.position.z += (rotRef.current.zoom - camera.position.z) * 0.14;
       renderer.render(scene, camera);
     };
-    animate();
+    const visibility = new IntersectionObserver(([entry]) => {
+      cancelAnimationFrame(rafId);
+      if (entry.isIntersecting) animate();
+    });
+    visibility.observe(el);
 
     const onResize = () => {
       const nw = el.clientWidth || 720;
@@ -257,6 +275,7 @@ export default function TaskGlobe3D({ data, onSelectLab }) {
     return () => {
       cancelAnimationFrame(rafId);
       ro?.disconnect();
+      visibility.disconnect();
       window.removeEventListener("resize", onResize);
       dom.removeEventListener("pointerdown", onDown);
       dom.removeEventListener("pointermove", onMove);
@@ -265,12 +284,19 @@ export default function TaskGlobe3D({ data, onSelectLab }) {
       sphereGeo.dispose();
       hitGeo.dispose();
       wireMat.dispose();
-      haloMat.dispose();
+      hitMaterial.dispose();
+      root.children.filter((child) => child.isLine).forEach((line) => line.geometry.dispose());
+      root.children
+        .filter((child) => child.isPoints)
+        .forEach((points) => points.material.dispose());
       dGeo.dispose();
       meshes.forEach((m) => m.material.dispose());
+      dotsRef.current = [];
       renderer.dispose();
+      renderer.forceContextLoss();
+      dom.remove();
     };
-  }, [visibleLabs, colorBy, activeGroup]);
+  }, [visibleLabs, nearby]);
 
   const zoomBy = (delta) => {
     rotRef.current.zoom = Math.max(5.2, Math.min(13.5, rotRef.current.zoom + delta));
@@ -285,265 +311,69 @@ export default function TaskGlobe3D({ data, onSelectLab }) {
   };
 
   return (
-    <section id="globe" className="section">
+    <section id="globe" className="section" ref={sectionRef}>
       <div className="container">
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "flex-end",
-            justifyContent: "space-between",
-            gap: 16,
-            marginBottom: 22,
-          }}
-        >
-          <div>
-            <div className="eyebrow">TASK SPHERE</div>
-            <h2 className="section-title">
-              Explore {visibleLabs.length} Physics Laboratories
-            </h2>
-            <p className="section-sub">
-              Drag to orbit or click any node to inspect the lab.
-            </p>
-          </div>
-
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-            <div
-              style={{
-                display: "inline-flex",
-                background: "var(--surface-2)",
-                padding: 4,
-                borderRadius: 999,
-                border: "1px solid var(--line)",
-              }}
-            >
-              {[
-                { id: "all", label: `All (${data.summary.taskCount})` },
-                { id: "core", label: `Core (${data.summary.coreExperimentCount})` },
-              ].map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => setScope(s.id)}
-                  style={{
-                    border: "none",
-                    borderRadius: 999,
-                    padding: "6px 13px",
-                    fontSize: 12.5,
-                    fontWeight: 600,
-                    cursor: "pointer",
-                    background: scope === s.id ? "var(--surface)" : "transparent",
-                    color: scope === s.id ? "var(--ink)" : "var(--ink-2)",
-                  }}
-                >
-                  {s.label}
-                </button>
-              ))}
-            </div>
-
-            <div
-              style={{
-                display: "inline-flex",
-                background: "var(--surface-2)",
-                padding: 4,
-                borderRadius: 999,
-                border: "1px solid var(--line)",
-              }}
-            >
-              {[
-                { id: "discipline", label: "5 Disciplines" },
-                { id: "capability", label: "5 Capabilities" },
-              ].map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => {
-                    setColorBy(c.id);
-                    setActiveGroup(null);
-                  }}
-                  style={{
-                    border: "none",
-                    borderRadius: 999,
-                    padding: "6px 13px",
-                    fontSize: 12.5,
-                    fontWeight: 600,
-                    cursor: "pointer",
-                    background: colorBy === c.id ? "var(--surface)" : "transparent",
-                    color: colorBy === c.id ? "var(--ink)" : "var(--ink-2)",
-                  }}
-                >
-                  {c.label}
-                </button>
-              ))}
-            </div>
-          </div>
+        <h2 className="section-title">Explore the {visibleLabs.length} laboratories</h2>
+        <div className="globe-intro">
+          <p className="section-sub">
+            {webgl
+              ? "Each point is an experiment. Drag to rotate the globe or select a point to open its laboratory."
+              : "Explore the five disciplines in the paper’s distribution figure or search the catalog below."}
+          </p>
+          <a className="text-link" href="media/figures/task-distribution.webp">
+            View task distribution ↗
+          </a>
         </div>
-
-        <div
-          className="grid-globe"
-          style={{
-            background: "#090c12",
-            color: "#f8fafc",
-            borderRadius: 18,
-            border: "1px solid rgba(255,255,255,0.12)",
-            boxShadow: "0 24px 70px rgba(15, 23, 42, 0.28)",
-            overflow: "hidden",
-          }}
-        >
-          {/* Left Legend & Active Hover Preview */}
-          <div
-            style={{
-              padding: 22,
-              borderRight: "1px solid rgba(255,255,255,0.10)",
-              display: "flex",
-              flexDirection: "column",
-              justifyContent: "space-between",
-              gap: 16,
-            }}
-          >
+        <div className="grid-globe globe-panel">
+          <div className="globe-side">
             <div>
-              <div className="mono" style={{ fontSize: 11, color: "#94a3b8", marginBottom: 12 }}>
-                CLICK CLUSTER TO ISOLATE
-              </div>
-              <div style={{ display: "grid", gap: 8 }}>
-                {legendItems.map((it) => {
-                  const sel = activeGroup === it.key;
-                  return (
-                    <button
-                      key={it.key}
-                      type="button"
-                      onClick={() => setActiveGroup(sel ? null : it.key)}
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        padding: "9px 12px",
-                        borderRadius: 10,
-                        background: sel ? "rgba(255,255,255,0.10)" : "rgba(255,255,255,0.03)",
-                        border: sel ? `1px solid ${it.color}` : "1px solid rgba(255,255,255,0.08)",
-                        color: "#f8fafc",
-                        cursor: "pointer",
-                        fontSize: 13.5,
-                        fontWeight: 600,
-                      }}
-                    >
-                      <span style={{ display: "flex", alignItems: "center", gap: 9 }}>
-                        <span
-                          style={{
-                            width: 9,
-                            height: 9,
-                            borderRadius: "50%",
-                            background: it.color,
-                            boxShadow: `0 0 10px ${it.color}`,
-                          }}
-                        />
-                        {it.label}
-                      </span>
-                      <span className="mono num" style={{ fontSize: 12, color: "#94a3b8" }}>
-                        {it.count}
-                      </span>
-                    </button>
-                  );
-                })}
+              <p className="globe-label">{webgl ? "Highlight a discipline" : "Disciplines"}</p>
+              <div className="globe-legend">
+                {legendItems.map((it) => (
+                  <button
+                    key={it.key}
+                    type="button"
+                    aria-pressed={activeGroup === it.key}
+                    disabled={!webgl}
+                    onClick={() => setActiveGroup(activeGroup === it.key ? null : it.key)}
+                  >
+                    <i style={{ background: it.color }} aria-hidden="true" />
+                    <span>{it.label}</span>
+                    <small>{it.count}</small>
+                  </button>
+                ))}
               </div>
             </div>
-
-            {/* Live Hover / Inspection Card */}
-            <div
-              style={{
-                borderRadius: 12,
-                background: "rgba(255,255,255,0.04)",
-                border: "1px solid rgba(255,255,255,0.10)",
-                padding: 12,
-                minHeight: 160,
-              }}
-            >
-              {hoveredLab ? (
-                <div>
-                  <img
-                    src={hoveredLab.thumb}
-                    alt={hoveredLab.title}
-                    style={{
-                      width: "100%",
-                      height: 96,
-                      objectFit: "cover",
-                      borderRadius: 8,
-                      marginBottom: 8,
-                    }}
-                  />
-                  <div style={{ fontSize: 13.5, fontWeight: 700 }}>{hoveredLab.title}</div>
-                  <div className="mono" style={{ fontSize: 11, color: "#94a3b8", marginTop: 2 }}>
-                    {hoveredLab.discipline} · {hoveredLab.configs} configs · Click to open
-                  </div>
-                </div>
-              ) : (
-                <div style={{ fontSize: 12.5, color: "#94a3b8", lineHeight: 1.55 }}>
-                  <Sparkles size={16} color="#38bdf8" style={{ marginBottom: 8 }} />
-                  <div>
-                    Hover a node to preview, or click to inspect lab details.
-                  </div>
-                </div>
-              )}
-            </div>
+            {hoveredLab && (
+              <div className="globe-preview">
+                <img src={hoveredLab.thumb} alt="" />
+                <strong>{hoveredLab.title}</strong>
+              </div>
+            )}
           </div>
-
-          {/* Right Three.js WebGL Viewport */}
-          <div style={{ position: "relative", minHeight: 500, minWidth: 0, overflow: "hidden" }}>
-            <div ref={mountRef} style={{ width: "100%", height: 500 }} />
-
-            <div
-              style={{
-                position: "absolute",
-                right: 16,
-                bottom: 16,
-                display: "flex",
-                gap: 6,
-              }}
-            >
-              <button
-                type="button"
-                onClick={() => zoomBy(-1.1)}
-                title="Zoom in"
-                className="btn"
-                style={{
-                  background: "rgba(15, 20, 30, 0.85)",
-                  color: "#f8fafc",
-                  borderColor: "rgba(255,255,255,0.18)",
-                  padding: "7px 10px",
-                }}
-              >
-                <Plus size={15} />
-              </button>
-              <button
-                type="button"
-                onClick={() => zoomBy(1.1)}
-                title="Zoom out"
-                className="btn"
-                style={{
-                  background: "rgba(15, 20, 30, 0.85)",
-                  color: "#f8fafc",
-                  borderColor: "rgba(255,255,255,0.18)",
-                  padding: "7px 10px",
-                }}
-              >
-                <Minus size={15} />
-              </button>
-              <button
-                type="button"
-                onClick={resetView}
-                className="btn"
-                style={{
-                  background: "rgba(15, 20, 30, 0.85)",
-                  color: "#f8fafc",
-                  borderColor: "rgba(255,255,255,0.18)",
-                  padding: "7px 13px",
-                  fontSize: 12,
-                }}
-              >
-                <RotateCcw size={13} />
-                <span>Reset view</span>
-              </button>
-            </div>
+          <div className="globe-view">
+            {webgl ? (
+              <div ref={mountRef} className="globe-canvas" />
+            ) : (
+              <img
+                className="globe-fallback"
+                src="media/figures/task-distribution.webp"
+                alt="Distribution of 110 experiments across five disciplines."
+              />
+            )}
+            {webgl && (
+              <div className="globe-controls">
+                <button type="button" aria-label="Zoom in" onClick={() => zoomBy(-1.1)}>
+                  <Plus size={15} />
+                </button>
+                <button type="button" aria-label="Zoom out" onClick={() => zoomBy(1.1)}>
+                  <Minus size={15} />
+                </button>
+                <button type="button" onClick={resetView}>
+                  <RotateCcw size={14} /> Reset view
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>
