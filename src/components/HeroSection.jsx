@@ -62,11 +62,20 @@ export default function HeroSection() {
             measurement.
           </p>
           <div className="hero-actions">
-            <a className="btn btn-primary" href="#leaderboard">
-              Paper results <ArrowDown size={15} />
+            <a
+              className="btn btn-primary"
+              href="https://github.com/conctsai/pfe-bench/blob/main/Physics_First_Exam.pdf"
+            >
+              Paper (PDF) <ArrowUpRight size={15} />
             </a>
             <a className="btn" href="https://github.com/conctsai/pfe-bench">
-              Code &amp; dataset <ArrowUpRight size={15} />
+              GitHub <ArrowUpRight size={15} />
+            </a>
+            <a className="btn" href="https://huggingface.co/datasets/conctsai/pfe-bench">
+              Hugging Face <ArrowUpRight size={15} />
+            </a>
+            <a className="btn" href="#leaderboard">
+              Results <ArrowDown size={15} />
             </a>
           </div>
         </div>
